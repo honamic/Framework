@@ -1,4 +1,4 @@
-﻿using Honamic.Framework.Domain;
+using Honamic.Framework.Domain;
 using Microsoft.AspNetCore.Http;
 using System.Security.Claims;
 
@@ -6,6 +6,12 @@ namespace Honamic.Framework.Endpoints.Web.Authorization;
 
 public class DefaultUserContext : IUserContext
 {
+    /// <summary>
+    /// Claim carrying the session id. Kept here rather than in the authentication module so
+    /// any provider that tracks sessions can populate it under the same name.
+    /// </summary>
+    public const string SessionIdClaimType = "sid";
+
     protected readonly IHttpContextAccessor _httpContext;
 
     public DefaultUserContext(IHttpContextAccessor httpContext)
@@ -28,27 +34,22 @@ public class DefaultUserContext : IUserContext
         return null;
     }
 
-    public virtual string? GetCurrentUserEmail()
-    {
-        return GetClaimValue(ClaimTypes.Email);
-    }
-
-    public virtual string? GetCurrentUserMobile()
-    {
-        return GetClaimValue(ClaimTypes.MobilePhone);
-    }
-
     public virtual string? GetCurrentUsername()
     {
         return GetClaimValue(ClaimTypes.Name);
     }
 
-    public virtual Task<List<string>> GetCurrentUserRolesAsync()
+    public virtual long? GetCurrentSessionId()
     {
-        return Task.FromResult(GetUserRoles(_httpContext.HttpContext?.User));
+        if (long.TryParse(GetClaimValue(SessionIdClaimType), out var sessionId))
+            return sessionId;
+
+        return null;
     }
 
-    public virtual string? GetClaimValue(string claimType)
+    // Not part of IUserContext: reading arbitrary claims is an implementation detail of this
+    // provider, and exposing it would let modules depend on how the caller was authenticated.
+    protected string? GetClaimValue(string claimType)
     {
         var userIdentity = _httpContext.HttpContext?.User;
 
@@ -69,15 +70,5 @@ public class DefaultUserContext : IUserContext
             return userIdClaim.Value;
 
         return null;
-    }
-
-    private List<string> GetUserRoles(ClaimsPrincipal? user)
-    {
-        if (user == null)
-            return new();
-
-        var roles = user.FindAll(ClaimTypes.Role);
-
-        return roles.Select(c => c.Value).ToList();
     }
 }
