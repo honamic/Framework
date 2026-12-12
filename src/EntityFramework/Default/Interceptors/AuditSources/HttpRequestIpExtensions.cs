@@ -26,7 +26,8 @@ public static class HttpRequestIpExtensions
 
     private static string GetHeaderValue(this HttpContext httpContext, string headerName)
     {
-        return (httpContext?.Request?.Headers?.TryGetValue(headerName, out StringValues value)).GetValueOrDefault() ? value.ToString() : string.Empty;
+        var headers = httpContext?.Request?.Headers;
+        return headers != null && headers.TryGetValue(headerName, out StringValues value) ? value.ToString() : string.Empty;
     }
 
     private static List<string> SplitCsv(string csvList, bool nullOrWhitespaceInputReturnsNull = false)
