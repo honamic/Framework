@@ -6,15 +6,20 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Honamic.Framework.Tools.IdGeneration;
 public static class ServiceCollectionExtensions
 {
-    public static void AddSnowflakeIdGenerator(this IServiceCollection services, Action<IdGeneratorOptions>? configure = null)
+    /// <param name="options">
+    /// The generator options. When null, IdGen's defaults are used except that a full sequence (4,096 ids in
+    /// one millisecond) waits for the next millisecond instead of throwing <see cref="SequenceOverflowException"/>.
+    /// The wait can last one tick of the system timer, about 16 ms on Windows.
+    /// Options passed here are used as they are, and IdGen's own default strategy is to throw.
+    /// </param>
+    public static void AddSnowflakeIdGenerator(this IServiceCollection services, IdGeneratorOptions? options = null)
     {
+        options ??= new IdGeneratorOptions(sequenceOverflowStrategy: SequenceOverflowStrategy.SpinWait);
+
         services.AddSingleton(sp =>
         {
-            var options = new IdGeneratorOptions();
-            configure?.Invoke(options);
-
-            int maxNumber = 1 << options.IdStructure.GeneratorIdBits;
-            var workerId = WorkerIdGenerator.GenerateWorkerId(maxNumber);
+            int maxWorkerId = (1 << options.IdStructure.GeneratorIdBits) - 1;
+            var workerId = WorkerIdGenerator.GenerateWorkerId(maxWorkerId);
 
             return new IdGenerator(workerId, options);
         });
